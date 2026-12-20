@@ -2,6 +2,7 @@
 <html lang="ko">
 <head>
   <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="connect-src 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0D3380">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -619,11 +620,11 @@
   <main class="app page" id="settings-page" hidden>
     <header class="page-header"><div><h1>설정</h1><p class="date">기록을 안전하게 관리하세요</p></div></header>
     <section class="strava-card" id="settings-strava" aria-label="Strava 연결">
-      <h2>Strava 연결</h2>
-      <p>개인 동기화 키는 이 기기에만 저장됩니다.</p>
-      <div class="strava-key"><input id="strava-key" type="password" autocomplete="new-password" placeholder="개인 동기화 키 입력"><button id="save-strava-key" type="button">저장</button><button class="key-lock" id="toggle-strava-key" type="button" aria-label="동기화 키 잠금 해제" hidden>🔒</button></div>
-      <div class="strava-buttons"><button class="secondary" id="connect-strava" type="button">Strava 연결</button><button id="sync-strava-new" type="button">새 기록 가져오기</button><button class="secondary" id="sync-strava" type="button">전체 동기화</button><button class="secondary" id="stop-strava-sync" type="button" hidden>동기화 정지</button></div>
-      <p class="strava-status" id="strava-status">동기화 키를 먼저 저장해 주세요.</p>
+      <h2>오프라인 모드</h2>
+      <p>동기화를 잠시 중단했어요. 기록과 변경 사항은 이 기기에 저장됩니다. 코치 공유에는 저장된 데이터만 포함돼요.</p>
+      <div style="display:none" inert class="strava-key"><input id="strava-key" type="password" autocomplete="new-password" placeholder="개인 동기화 키 입력"><button id="save-strava-key" type="button">저장</button><button class="key-lock" id="toggle-strava-key" type="button" aria-label="동기화 키 잠금 해제" hidden>🔒</button></div>
+      <div style="display:none" inert class="strava-buttons"><button class="secondary" id="connect-strava" type="button">Strava 연결</button><button id="sync-strava-new" type="button">새 기록 가져오기</button><button class="secondary" id="sync-strava" type="button">전체 동기화</button><button class="secondary" id="stop-strava-sync" type="button" hidden>동기화 정지</button></div>
+      <p class="strava-status" id="strava-status" hidden></p>
     </section>
     <section class="coach-share-card" aria-label="플레이어 데이터"><h2>플레이어 데이터</h2><p>신체 정보 · 훈련 기준 · 파워 프로필</p><button class="coach-share-button" id="open-player-data" type="button">플레이어 데이터 설정</button></section>
     <section id="settings-goals">
@@ -786,7 +787,7 @@
     try { goals={...goals,...JSON.parse(localStorage.getItem(goalsStorageKey))}; } catch {}
     let activePeriod='week';
     let activePeriodScope='all';
-    let stravaSyncKey=localStorage.getItem(stravaKeyStorageKey)||'';
+    const stravaSyncKey = ''; // Offline hold. Keep the device's saved key for later.
     let playerData={ftp:Number(localStorage.getItem(ftpStorageKey))||201,ftpHistory:[],profileHistory:[],height:null,weight:null,maxHeartRate:null,lt1Bpm:null,lt1Watts:null,lt2Bpm:null,lt2Watts:null,fatMax:null,vo2max:null,profileEffectiveFrom:null,profileUpdatedAt:null,powerProfile:{},powerProfileAuto:{},powerProfileSources:{},powerProfileUpdatedAt:null,powerProfilePeriodDays:90};
     try { playerData={...playerData,...JSON.parse(localStorage.getItem(playerDataStorageKey))}; } catch {}
     if(!playerData.lt1Bpm&&playerData.lt1)playerData.lt1Bpm=playerData.lt1;
@@ -918,7 +919,7 @@ function aggregateAutomaticPowerProfile(){const cutoff=calendarKey(addDays(today
       document.querySelector('#activity-zone-charts').innerHTML=zoneCards+splitCard;
       restoreStoredStreams(record);document.querySelector('#activity-analysis').hidden=false;
     }
-    const showDetail=id=>{const r=records.find(item=>item.id===id);if(!r)return;editingId=id;document.querySelector('#detail-title').textContent=r.title;document.querySelector('#detail-text').textContent=`${formatFullDate(parseDate(r.date))} · ${isIndoorRide(r)?'실내':'실외'}`;renderDetailOverview(r);isRun(r)?renderRunStored(r,r.splits||[]):renderStoredAnalysis(r);document.querySelector('#refresh-strava-detail').hidden=!r.stravaId;document.querySelector('#edit-detail').hidden=false;detail.showModal();};
+    const showDetail=id=>{const r=records.find(item=>item.id===id);if(!r)return;editingId=id;document.querySelector('#detail-title').textContent=r.title;document.querySelector('#detail-text').textContent=`${formatFullDate(parseDate(r.date))} · ${isIndoorRide(r)?'실내':'실외'}`;renderDetailOverview(r);isRun(r)?renderRunStored(r,r.splits||[]):renderStoredAnalysis(r);document.querySelector('#refresh-strava-detail').hidden=true;document.querySelector('#edit-detail').hidden=false;detail.showModal();};
     function renderStreams(){const colors={watts:'#d8a51d',cadence:'#479ac0',pace:'#65539a',heartrate:'#d15f62',altitude:'#62a36a'};const names={watts:'파워',cadence:'케이던스',pace:'페이스',heartrate:'심박',altitude:'고도'};const active=Object.keys(activityStreams).filter(name=>visibleStreams.has(name)&&colors[name]);const grid=[20,50,80,110].map(y=>`<line x1="14" y1="${y}" x2="286" y2="${y}" stroke="#e9eeea"/>`).join('');const lines=active.map((name,index)=>{const raw=activityStreams[name].map(Number).filter(Number.isFinite);const step=Math.max(1,Math.ceil(raw.length/500));const values=raw.filter((_,sampleIndex)=>sampleIndex%step===0);const max=Math.max(...values,1);const min=Math.min(...values,0);const x=i=>14+i*(272/Math.max(values.length-1,1));const y=value=>110-(value-min)/Math.max(max-min,1)*90;const points=values.map((value,i)=>`${x(i)},${y(value)}`).join(' ');const label=name==='pace'?names[name]:`${names[name]} ${Math.round(max)}`;return `<polyline points="${points}" fill="none" stroke="${colors[name]}" stroke-width="1.8" stroke-opacity=".9" stroke-linecap="round" stroke-linejoin="round"/><text x="282" y="${18+index*12}" text-anchor="end" fill="${colors[name]}" class="stream-label">${label}</text>`;}).join('');document.querySelector('#stream-chart').innerHTML=`${grid}${lines}<text x="14" y="128" class="stream-label">각 항목별 범위로 비교</text>`;document.querySelectorAll('[data-stream]').forEach(button=>{const on=visibleStreams.has(button.dataset.stream);button.classList.toggle('active',on);button.setAttribute('aria-pressed',String(on));});}
     function renderCompactZones(title,zones,colors,note,ranges=[]){const totalSeconds=zones.reduce((sum,value)=>sum+value,0);if(!totalSeconds)return '';const basis=Number(String(note).match(/\d+/)?.[0]);if(!ranges.length&&basis&&title==='파워존')ranges=zoneDefinitions.map(([,min,max])=>max===Infinity?`${Math.round(min*basis)}W+`:`${Math.round(min*basis)}–${Math.round(max*basis)}W`);if(!ranges.length&&basis&&title==='심박존')ranges=heartZoneDefinitions.map(([,min,max])=>max===Infinity?`${Math.round(min*basis)}bpm+`:`${Math.round(min*basis)}–${Math.round(max*basis)}bpm`);const bar=zones.map((seconds,index)=>`<i style="width:${seconds/totalSeconds*100}%;background:${colors[index]}" title="Z${index+1} · ${(seconds/totalSeconds*100).toFixed(1)}%"></i>`).join('');const legend=zones.map((seconds,index)=>{const percent=seconds/totalSeconds*100;return `<div class="activity-zone-legend"><b>Z${index+1}</b><span>${ranges[index]?`${ranges[index]} · `:''}${percent.toFixed(1)}%</span><time>${formatZoneTime(seconds)}</time></div>`;}).join('');return `<section class="activity-zone-card"><div class="activity-zone-head"><strong>${title}</strong><small>${note}</small></div><div class="activity-zone-bar" role="img" aria-label="${zones.map((seconds,index)=>`Z${index+1} ${percentLabel(seconds,totalSeconds)}`).join(', ')}">${bar}</div>${legend}</section>`;}
     const percentLabel=(value,totalValue)=>`${(value/Math.max(totalValue,1)*100).toFixed(1)}퍼센트`;
@@ -996,7 +997,7 @@ function aggregateAutomaticPowerProfile(){const cutoff=calendarKey(addDays(today
         };
         let stopReason;
         for (const ride of data.recentTwoWeeks.rides) {
-          const reason = !ride.stravaActivityId ? 'no_activity_id' : !stravaSyncKey ? 'no_sync_key' : stopReason;
+          const reason = 'offline_mode';
           ride.timeSeries = {status:reason || 'streams_unavailable', samples:[]};
           if (reason) continue;
           try {
@@ -1210,21 +1211,7 @@ function aggregateAutomaticPowerProfile(){const cutoff=calendarKey(addDays(today
     document.querySelector('#export-data').addEventListener('click',()=>{save();const backupRecords=records.map(record=>record.activityStreams?{...record,activityStreams:downsampleActivityStreams(record.activityStreams)}:{...record});const detailSummary=backupDetailSummary(backupRecords);const backup={version:4,exportedAt:new Date().toISOString(),includesDetailedActivityData:true,detailSummary,records:backupRecords,goals,playerData,plans};const blob=new Blob([JSON.stringify(backup,null,2)],{type:'application/json'});const link=document.createElement('a');link.href=URL.createObjectURL(blob);link.download=`ride-week-complete-backup-${iso(today)}.json`;link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);setStravaStatus(detailSummary.pendingDetailCount?`상세 백업 완료 · 전체 ${detailSummary.recordCount}개 · 그래프 포함 ${detailSummary.detailedRecordCount}개 · 아직 상세 동기화가 필요한 기록 ${detailSummary.pendingDetailCount}개`:`전체 기록 ${detailSummary.recordCount}개와 상세 데이터를 모두 백업했어요.`);});
     document.querySelector('#import-data').addEventListener('click',()=>document.querySelector('#import-file').click());
     document.querySelector('#import-file').addEventListener('change',e=>{const file=e.target.files[0];if(!file)return;const reader=new FileReader();reader.onload=()=>{try{const backup=JSON.parse(reader.result);if(!Array.isArray(backup.records))throw new Error('invalid');if(!confirm('현재 기록을 백업 파일의 내용으로 교체할까요?'))return;records=backup.records.map(record=>record.activityStreams?{...record,activityStreams:downsampleActivityStreams(record.activityStreams)}:record);goals={...goals,...(backup.goals||{})};playerData={...playerData,...(backup.playerData||{})};ftp=Number(playerData.ftp)||201;playerData.ftpHistory=normalizedFtpHistory(playerData.ftpHistory,ftp);playerData.profileHistory=normalizedProfileHistory(playerData.profileHistory,playerData);if(Array.isArray(backup.plans)){plans=backup.plans.filter(plan=>plan&&typeof plan.id==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(plan.date||''));localStorage.setItem(plansStorageKey,JSON.stringify(plans));}localStorage.setItem(storageKey,JSON.stringify(records));localStorage.setItem(goalsStorageKey,JSON.stringify(goals));localStorage.setItem(playerDataStorageKey,JSON.stringify(playerData));localStorage.setItem(ftpStorageKey,String(ftp));markSettingsChanged();renderAll();renderPlans();syncCloudSettings();syncCloudPlans();const detailSummary=backupDetailSummary(records);document.querySelector('#detail-title').textContent='복원 완료';document.querySelector('#detail-text').textContent=detailSummary.pendingDetailCount?`${records.length}개의 기록을 복원했어요. 그래프가 없는 예전 백업 기록 ${detailSummary.pendingDetailCount}개는 전체 동기화로 채울 수 있어요.`:`${records.length}개의 기록과 상세 데이터를 모두 복원했어요. 다시 계산하거나 전체 동기화할 필요가 없어요.`;document.querySelector('#detail-overview').innerHTML='';document.querySelector('#edit-detail').hidden=true;detail.showModal();}catch{alert('Ride Week에서 만든 올바른 백업 파일을 선택해 주세요.');}finally{e.target.value='';}};reader.readAsText(file);});
-    document.querySelector('#save-strava-key').addEventListener('click',()=>{const input=document.querySelector('#strava-key');const value=input.value.trim();if(!value){setStravaStatus('동기화 키를 입력해 주세요.');return;}stravaSyncKey=value;localStorage.setItem(stravaKeyStorageKey,value);lockStravaKey();setStravaStatus('동기화 키를 이 기기에 저장했어요. 필요하면 자물쇠를 눌러 바꿀 수 있어요.');syncCloudSettings();syncCloudPlans();});
-    document.querySelector('#toggle-strava-key').addEventListener('click',unlockStravaKey);
-    document.querySelector('#connect-strava').addEventListener('click',()=>{if(!stravaSyncKey){setStravaStatus('동기화 키를 먼저 입력하고 저장해 주세요.');return;}location.href=`${stravaWorkerUrl}/auth/strava?key=${encodeURIComponent(stravaSyncKey)}`;});
-    document.querySelector('#sync-strava-new').addEventListener('click',()=>syncStrava());
-    document.querySelector('#sync-strava').addEventListener('click',()=>syncStrava({full:true}));
-    document.querySelector('#stop-strava-sync').addEventListener('click',()=>{if(!stravaSyncAbortController)return;setStravaStatus('동기화를 정지하는 중이에요…');stravaSyncAbortController.abort();});
-    if(stravaSyncKey)lockStravaKey();
-    if(new URLSearchParams(location.search).get('strava')==='connected'){setStravaStatus('Strava 연결이 완료됐어요. 기록 동기화를 눌러 주세요.');history.replaceState({},'',location.pathname);}
-    else if(stravaSyncKey)setStravaStatus('동기화 키가 이 기기에 저장되어 있어요.');
-    if(stravaSyncKey){syncCloudSettings();syncCloudPlans();}
-    document.addEventListener('visibilitychange',()=>{if(!document.hidden&&stravaSyncKey){syncCloudPlans();syncCloudSettings();}});
-    window.addEventListener('focus',()=>{if(stravaSyncKey){syncCloudPlans();syncCloudSettings();}});
-    setInterval(()=>{if(!document.hidden&&stravaSyncKey){syncCloudPlans();syncCloudSettings();}},15000);
-    document.querySelectorAll('dialog').forEach(dialog=>dialog.addEventListener('close',()=>syncCloudSettings()));
-    const lastAutomaticSync=Number(localStorage.getItem(stravaLastSyncStorageKey))||0;const lastAutomaticAttempt=Number(localStorage.getItem(stravaLastAttemptStorageKey))||0;const lastAutomaticActivity=Math.max(lastAutomaticSync,lastAutomaticAttempt);if(stravaSyncKey&&Date.now()-lastAutomaticActivity>6*60*60*1000)setTimeout(()=>syncStrava({automatic:true}),1200);
+    document.querySelector('#sync-power-profile').hidden = true;
     let homeSport='ride';
     const homeItems=()=>homeSport==='run'?runningRecords():cyclingRecords();
     const compactClock=minutes=>{const seconds=Math.round((Number(minutes)||0)*60);return `${Math.floor(seconds/3600)}:${String(Math.floor(seconds%3600/60)).padStart(2,'0')}`;};
